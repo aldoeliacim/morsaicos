@@ -1,0 +1,66 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    # Self-hosted runner on OCI (label: aldoeliacim). Only runs on merged main.
+    runs-on: [self-hosted, aldoeliacim]
+    timeout-minutes: 20
+    env:
+      APP_DIR: /home/aldoeliacim/apps/morsaicos
+      PORT: "8096"
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Sync release into APP_DIR (preserve runtime dirs)
+        run: |
+          mkdir -p "$APP_DIR"
+          rsync -a --delete \
+            --exclude '.venv/' --exclude '.git/' \
+            --exclude 'outputs/' --exclude 'uploads/' --exclude 'temp/' \
+            ./ "$APP_DIR"/
+
+      - name: Install dependencies (frozen — honor uv.lock)
+        working-directory: /home/aldoeliacim/apps/morsaicos
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          uv sync --frozen
+
+      - name: Restart service
+        run: |
+          export XDG_RUNTIME_DIR=/run/user/$(id -u)
+          systemctl --user restart morsaicos.service
+
+      - name: Health gate (fail the deploy if the app does not come up)
+        run: |
+          ok=
+          for i in $(seq 1 24); do
+            sleep 3
+            root=$(curl -s -m 8 -o /dev/null -w '%{http_code}' http://127.0.0.1:${PORT}/ || true)
+            diag=$(curl -s -m 8 -o /dev/null -w '%{http_code}' http://127.0.0.1:${PORT}/api/diagnostics || true)
+            echo "attempt $i: root=$root diag=$diag"
+            if [ "$root" = "200" ] && [ "$diag" = "200" ]; then ok=1; break; fi
+          done
+          if [ -z "$ok" ]; then
+            echo "::error::Health check failed after deploy"
+            export XDG_RUNTIME_DIR=/run/user/$(id -u)
+            journalctl --user -u morsaicos.service --no-pager -n 40 || true
+            exit 1
+          fi
+          echo "Deploy healthy on 127.0.0.1:${PORT}"
+
+      - name: Public edge check (best-effort, non-gating)
+        run: |
+          code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' https://morsaicos.aldo.pw/ || true)
+          echo "edge https://morsaicos.aldo.pw/ -> $code (401/403 = Access gate active; 200 = open; 000 = DNS not wired yet)"
