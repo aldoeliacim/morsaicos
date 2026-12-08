@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    # GitHub-hosted on purpose: untrusted PR code must NOT run on the self-hosted box.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Sync (frozen — honor uv.lock)
+        run: uv sync --frozen
+      - name: Byte-compile
+        run: uv run python -m compileall -q app start_webapp.py *.py
+      - name: Import + color index + ASGI app boot
+        run: |
+          uv run python - <<'PY'
+          from pathlib import Path
+          from app.services.color_index import ColorIndexLoader
+          idx = ColorIndexLoader(Path("color_index.pkl")).load()
+          from app.main import app
+          assert len(app.routes) > 0, "no routes registered"
+          print("CI OK: index", type(idx).__name__, "routes", len(app.routes))
+          PY
