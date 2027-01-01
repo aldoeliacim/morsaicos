@@ -1,6 +1,6 @@
-# Fotomorsaicos — EGC, PCIC, UNAM
+# Fotomorsaicos — PCIC, UNAM
 
-Morsaicos Studio es un sistema para la generación y evaluación de fotomosaicos desarrollado en el marco del Examen General de Conocimientos de la Maestría en Ciencia e Ingeniería de la Computación. La propuesta integra una canalización reproducible de análisis, selección y composición de teselas, así como una interfaz web que facilita la inspección cualitativa y cuantitativa de resultados. El proyecto se sustenta en la línea UNAM/IIMAS sobre fotomosaicos y adopta las métricas y procedimientos reportados en la literatura reciente.
+Morsaicos Studio es un sistema para la generación y evaluación de fotomosaicos. La propuesta integra una canalización reproducible de análisis, selección y composición de teselas, así como una interfaz web que facilita la inspección cualitativa y cuantitativa de resultados. El proyecto se sustenta en la línea UNAM/IIMAS sobre fotomosaicos y adopta las métricas y procedimientos reportados en la literatura reciente.
 
 ## Resumen
 
@@ -139,4 +139,3 @@ python -m compileall app
 
 - Benítez Pérez, H., & López Michelone, M. (2023). *Un estudio empírico de los fotomosaicos*. Research in Computing Science, 152(6).
 
-— Proyecto académico para el Examen General de Conocimientos (Maestría en Ciencia e Ingeniería de la Computación).
